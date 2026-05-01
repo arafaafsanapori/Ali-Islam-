@@ -1,0 +1,1618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LUMIVID — AI Bulk Image to Video</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #05070f;
+    --surface: #0c1120;
+    --surface2: #111829;
+    --border: rgba(255,255,255,0.07);
+    --accent: #7c6dfa;
+    --accent2: #fa6d9f;
+    --gold: #f5c842;
+    --text: #e8eaf6;
+    --muted: #6b7280;
+    --success: #34d399;
+    --danger: #f87171;
+    --radius: 16px;
+    --glow: 0 0 40px rgba(124,109,250,0.25);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* === BACKGROUND MESH === */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 10% 0%, rgba(124,109,250,0.13) 0%, transparent 60%),
+      radial-gradient(ellipse 60% 50% at 90% 10%, rgba(250,109,159,0.10) 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 50% 100%, rgba(124,109,250,0.07) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg width='40' height='40' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='1' cy='1' r='0.7' fill='rgba(255,255,255,0.03)'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .everything { position: relative; z-index: 1; }
+
+  /* === NAV === */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 48px;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(20px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(5,7,15,0.85);
+  }
+
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 1.5rem;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #fff 30%, var(--accent) 70%, var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .nav-logo span { color: var(--accent2); -webkit-text-fill-color: var(--accent2); }
+
+  .nav-badge {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: #fff;
+    font-size: 0.65rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    padding: 3px 9px;
+    border-radius: 20px;
+    margin-left: 10px;
+    vertical-align: middle;
+  }
+
+  .nav-links { display: flex; gap: 32px; list-style: none; }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    background: linear-gradient(135deg, var(--accent), #5b52d6);
+    color: #fff;
+    border: none;
+    padding: 10px 24px;
+    border-radius: 50px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+    box-shadow: 0 4px 20px rgba(124,109,250,0.35);
+  }
+  .nav-cta:hover { transform: translateY(-1px); box-shadow: 0 6px 28px rgba(124,109,250,0.5); }
+
+  /* === HERO === */
+  .hero {
+    text-align: center;
+    padding: 100px 24px 60px;
+    max-width: 820px;
+    margin: 0 auto;
+  }
+
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(124,109,250,0.12);
+    border: 1px solid rgba(124,109,250,0.3);
+    border-radius: 50px;
+    padding: 6px 16px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 28px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .hero-eyebrow::before {
+    content: '';
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.85); }
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(2.8rem, 6vw, 4.5rem);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -2px;
+    margin-bottom: 22px;
+    animation: fadeUp 0.7s 0.1s ease both;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .hero p {
+    font-size: 1.1rem;
+    color: var(--muted);
+    line-height: 1.7;
+    max-width: 580px;
+    margin: 0 auto 40px;
+    font-weight: 300;
+    animation: fadeUp 0.7s 0.2s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* === STATS === */
+  .stats {
+    display: flex;
+    justify-content: center;
+    gap: 48px;
+    margin-bottom: 64px;
+    animation: fadeUp 0.7s 0.35s ease both;
+  }
+
+  .stat { text-align: center; }
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.9rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #fff, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .stat-label { font-size: 0.75rem; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 1px; }
+
+  /* === MAIN WORKSPACE === */
+  .workspace {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 24px 100px;
+    display: grid;
+    grid-template-columns: 1fr 340px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  /* === UPLOAD ZONE === */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    animation: fadeUp 0.5s ease both;
+  }
+
+  .card-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .card-title .icon {
+    width: 32px; height: 32px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+  }
+
+  .icon-purple { background: rgba(124,109,250,0.18); }
+  .icon-pink { background: rgba(250,109,159,0.18); }
+  .icon-gold { background: rgba(245,200,66,0.15); }
+  .icon-green { background: rgba(52,211,153,0.15); }
+
+  .card-body { padding: 24px; }
+
+  /* Drop Zone */
+  .drop-zone {
+    border: 2px dashed rgba(124,109,250,0.35);
+    border-radius: 14px;
+    padding: 52px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.3s;
+    background: rgba(124,109,250,0.03);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .drop-zone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(124,109,250,0.05) 0%, rgba(250,109,159,0.03) 100%);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+
+  .drop-zone:hover, .drop-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(124,109,250,0.07);
+  }
+
+  .drop-zone:hover::before, .drop-zone.dragover::before { opacity: 1; }
+
+  .drop-icon {
+    font-size: 2.8rem;
+    margin-bottom: 14px;
+    display: block;
+    filter: drop-shadow(0 0 12px rgba(124,109,250,0.5));
+  }
+
+  .drop-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+
+  .drop-sub { font-size: 0.82rem; color: var(--muted); }
+
+  .drop-btn {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 9px 22px;
+    background: rgba(124,109,250,0.15);
+    border: 1px solid rgba(124,109,250,0.4);
+    border-radius: 50px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--accent);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .drop-btn:hover { background: rgba(124,109,250,0.28); }
+
+  #file-input { display: none; }
+
+  /* Image Grid */
+  .image-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .image-item {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    aspect-ratio: 4/3;
+    animation: scaleIn 0.35s ease both;
+  }
+
+  @keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.92); }
+    to { opacity: 1; transform: scale(1); }
+  }
+
+  .image-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .image-item .item-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(5,7,15,0.6);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .image-item:hover .item-overlay { opacity: 1; }
+
+  .item-remove {
+    align-self: flex-end;
+    width: 24px; height: 24px;
+    background: rgba(248,113,113,0.2);
+    border: 1px solid rgba(248,113,113,0.5);
+    border-radius: 50%;
+    color: var(--danger);
+    font-size: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: all 0.2s;
+  }
+  .item-remove:hover { background: rgba(248,113,113,0.4); }
+
+  .item-prompt-field {
+    width: 100%;
+    background: rgba(5,7,15,0.85);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 6px;
+    color: var(--text);
+    font-size: 0.7rem;
+    font-family: 'DM Sans', sans-serif;
+    padding: 5px 7px;
+    resize: none;
+    line-height: 1.4;
+    outline: none;
+  }
+  .item-prompt-field::placeholder { color: rgba(255,255,255,0.3); }
+  .item-prompt-field:focus { border-color: var(--accent); }
+
+  .item-filename {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: linear-gradient(to top, rgba(5,7,15,0.9), transparent);
+    padding: 20px 8px 6px;
+    font-size: 0.65rem;
+    color: rgba(255,255,255,0.6);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .image-item:hover .item-filename { opacity: 0; }
+
+  /* Global Prompt */
+  .global-prompt-wrap { margin-top: 20px; }
+  .field-label {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+    display: block;
+  }
+
+  textarea.field, input.field {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    padding: 12px 16px;
+    outline: none;
+    transition: border-color 0.2s;
+    resize: none;
+  }
+  textarea.field:focus, input.field:focus { border-color: var(--accent); }
+  textarea.field::placeholder, input.field::placeholder { color: var(--muted); }
+
+  /* === SETTINGS PANEL === */
+  .settings-col { display: flex; flex-direction: column; gap: 20px; }
+
+  /* Option Groups */
+  .opt-group { margin-bottom: 20px; }
+  .opt-group:last-child { margin-bottom: 0; }
+
+  .option-grid {
+    display: grid;
+    gap: 8px;
+  }
+
+  .option-grid.cols-2 { grid-template-columns: 1fr 1fr; }
+  .option-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+
+  .opt-btn {
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 500;
+    padding: 10px 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    line-height: 1.3;
+  }
+
+  .opt-btn:hover { border-color: rgba(124,109,250,0.5); color: var(--text); }
+
+  .opt-btn.active {
+    background: rgba(124,109,250,0.15);
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 16px rgba(124,109,250,0.15);
+  }
+
+  .opt-btn .opt-icon { font-size: 1.1rem; display: block; margin-bottom: 2px; }
+
+  /* Ratio buttons — vertical layout inside */
+  .ratio-btn { flex-direction: column; gap: 4px; padding: 14px 6px; }
+
+  .ratio-visual {
+    background: var(--muted);
+    border-radius: 3px;
+    opacity: 0.4;
+    transition: opacity 0.2s, background 0.2s;
+  }
+
+  .opt-btn.active .ratio-visual { background: var(--accent); opacity: 1; }
+  .ratio-16-9 { width: 28px; height: 16px; }
+  .ratio-9-16 { width: 16px; height: 28px; }
+  .ratio-1-1 { width: 22px; height: 22px; }
+  .ratio-4-3 { width: 26px; height: 20px; }
+  .ratio-21-9 { width: 34px; height: 14px; }
+
+  /* Toggle */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+  .toggle-info { flex: 1; }
+  .toggle-name {
+    font-size: 0.88rem;
+    font-weight: 500;
+    margin-bottom: 2px;
+  }
+  .toggle-desc { font-size: 0.75rem; color: var(--muted); line-height: 1.4; }
+
+  .toggle-switch {
+    width: 44px;
+    height: 24px;
+    background: var(--surface2);
+    border: 1.5px solid var(--border);
+    border-radius: 50px;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.25s;
+    flex-shrink: 0;
+    margin-left: 16px;
+  }
+
+  .toggle-switch.on {
+    background: rgba(124,109,250,0.3);
+    border-color: var(--accent);
+  }
+
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--muted);
+    top: 50%;
+    left: 3px;
+    transform: translateY(-50%);
+    transition: all 0.25s;
+  }
+
+  .toggle-switch.on::after {
+    left: calc(100% - 19px);
+    background: var(--accent);
+    box-shadow: 0 0 8px rgba(124,109,250,0.6);
+  }
+
+  /* Quality badge */
+  .quality-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: linear-gradient(135deg, rgba(245,200,66,0.12), rgba(245,200,66,0.06));
+    border: 1px solid rgba(245,200,66,0.3);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--gold);
+    width: 100%;
+    margin-top: 12px;
+  }
+
+  /* Generate Button */
+  .generate-btn {
+    width: 100%;
+    padding: 18px;
+    background: linear-gradient(135deg, var(--accent) 0%, #5b52d6 50%, var(--accent2) 100%);
+    background-size: 200% 200%;
+    border: none;
+    border-radius: 14px;
+    color: #fff;
+    font-family: 'Syne', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s;
+    box-shadow: 0 8px 32px rgba(124,109,250,0.4);
+    animation: gradientShift 4s ease infinite;
+  }
+
+  @keyframes gradientShift {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+
+  .generate-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 40px rgba(124,109,250,0.55);
+  }
+
+  .generate-btn:active { transform: translateY(0); }
+
+  .generate-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(255,255,255,0.15), transparent);
+    pointer-events: none;
+  }
+
+  .generate-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
+  .btn-inner { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .btn-count {
+    background: rgba(255,255,255,0.2);
+    border-radius: 50px;
+    padding: 2px 9px;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  /* === PROGRESS === */
+  .progress-section { display: none; }
+  .progress-section.active { display: block; }
+
+  .progress-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-top: 20px;
+  }
+
+  .progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .progress-title {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .progress-spinner {
+    width: 18px; height: 18px;
+    border: 2.5px solid rgba(124,109,250,0.2);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .progress-stats {
+    font-size: 0.82rem;
+    color: var(--muted);
+  }
+
+  .progress-bar-bg {
+    background: var(--surface2);
+    border-radius: 50px;
+    height: 8px;
+    overflow: hidden;
+    margin-bottom: 16px;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 50px;
+    transition: width 0.4s ease;
+    box-shadow: 0 0 12px rgba(124,109,250,0.5);
+    width: 0%;
+  }
+
+  .progress-items { display: flex; flex-direction: column; gap: 8px; }
+
+  .progress-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--surface2);
+    border-radius: 10px;
+    font-size: 0.82rem;
+    transition: all 0.3s;
+  }
+
+  .progress-item.processing { border-left: 2px solid var(--accent); }
+  .progress-item.done { border-left: 2px solid var(--success); }
+  .progress-item.queued { opacity: 0.4; }
+
+  .progress-item .pi-icon { font-size: 1rem; width: 20px; text-align: center; }
+  .progress-item .pi-name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .progress-item .pi-status { font-size: 0.72rem; color: var(--muted); }
+  .progress-item.processing .pi-status { color: var(--accent); }
+  .progress-item.done .pi-status { color: var(--success); }
+
+  /* === GALLERY === */
+  .gallery-section {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 24px 100px;
+    display: none;
+  }
+
+  .gallery-section.active { display: block; }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+
+  .section-title span { color: var(--accent); }
+
+  .bulk-download-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(52,211,153,0.1);
+    border: 1px solid rgba(52,211,153,0.3);
+    border-radius: 50px;
+    color: var(--success);
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 10px 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .bulk-download-btn:hover { background: rgba(52,211,153,0.2); }
+
+  .video-gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+  }
+
+  .video-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: all 0.3s;
+    animation: scaleIn 0.4s ease both;
+  }
+
+  .video-card:hover {
+    transform: translateY(-4px);
+    border-color: rgba(124,109,250,0.4);
+    box-shadow: var(--glow);
+  }
+
+  .video-thumb {
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: linear-gradient(135deg, var(--surface2), var(--surface));
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .video-thumb video, .video-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    position: absolute;
+    inset: 0;
+  }
+
+  .video-thumb-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .thumb-play-icon { font-size: 2rem; }
+
+  .video-thumb .play-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(5,7,15,0.5);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .video-card:hover .play-overlay { opacity: 1; }
+
+  .play-btn-big {
+    width: 52px; height: 52px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.95);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.1rem;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.4);
+    transition: transform 0.2s;
+  }
+  .play-btn-big:hover { transform: scale(1.1); }
+
+  .video-card-info { padding: 14px 16px; }
+
+  .vc-filename {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .vc-meta {
+    font-size: 0.72rem;
+    color: var(--muted);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+
+  .vc-meta span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .vc-actions { display: flex; gap: 8px; }
+
+  .vc-btn {
+    flex: 1;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: center;
+    border: 1.5px solid transparent;
+  }
+
+  .vc-btn-dl {
+    background: rgba(124,109,250,0.12);
+    border-color: rgba(124,109,250,0.3);
+    color: var(--accent);
+  }
+  .vc-btn-dl:hover { background: rgba(124,109,250,0.25); }
+
+  .vc-btn-del {
+    background: rgba(248,113,113,0.08);
+    border-color: rgba(248,113,113,0.25);
+    color: var(--danger);
+  }
+  .vc-btn-del:hover { background: rgba(248,113,113,0.18); }
+
+  /* Quality tag */
+  .quality-tag {
+    position: absolute;
+    top: 8px; right: 8px;
+    background: rgba(245,200,66,0.95);
+    color: #111;
+    font-size: 0.65rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 50px;
+    letter-spacing: 0.5px;
+  }
+
+  /* No-watermark badge */
+  .nowm-tag {
+    position: absolute;
+    top: 8px; left: 8px;
+    background: rgba(52,211,153,0.9);
+    color: #111;
+    font-size: 0.62rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 50px;
+  }
+
+  /* === EMPTY STATE === */
+  .empty-state {
+    text-align: center;
+    padding: 60px 24px;
+    color: var(--muted);
+  }
+
+  .empty-icon { font-size: 3rem; margin-bottom: 12px; opacity: 0.4; }
+  .empty-text { font-size: 0.9rem; }
+
+  /* Prompt count badge */
+  .prompt-count {
+    font-size: 0.72rem;
+    background: rgba(124,109,250,0.15);
+    color: var(--accent);
+    border-radius: 50px;
+    padding: 2px 8px;
+  }
+
+  /* Separator */
+  .sep {
+    height: 1px;
+    background: var(--border);
+    margin: 20px 0;
+  }
+
+  /* Notification toast */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--success);
+    border-radius: 12px;
+    padding: 14px 20px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.35s ease;
+    z-index: 9999;
+    backdrop-filter: blur(12px);
+    max-width: 320px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+  .toast.error { border-left-color: var(--danger); }
+  .toast.info { border-left-color: var(--accent); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: rgba(124,109,250,0.3); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(124,109,250,0.5); }
+
+  /* Responsive */
+  @media (max-width: 960px) {
+    .workspace { grid-template-columns: 1fr; }
+    nav { padding: 16px 20px; }
+    .nav-links { display: none; }
+    .hero { padding: 60px 20px 40px; }
+    .stats { gap: 24px; flex-wrap: wrap; }
+  }
+
+  /* Animation delay helpers */
+  .delay-1 { animation-delay: 0.1s; }
+  .delay-2 { animation-delay: 0.2s; }
+  .delay-3 { animation-delay: 0.3s; }
+</style>
+</head>
+
+<body>
+<div class="everything">
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">LUMI<span>VID</span> <span class="nav-badge">AI</span></div>
+  <ul class="nav-links">
+    <li><a href="#">Studio</a></li>
+    <li><a href="#">Gallery</a></li>
+    <li><a href="#">Pricing</a></li>
+    <li><a href="#">API</a></li>
+  </ul>
+  <button class="nav-cta">Start Free Trial</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-eyebrow">🎬 Powered by Advanced AI</div>
+  <h1>Bulk <em>Image to Video</em><br>in Full HD Quality</h1>
+  <p>Upload dozens of images, write individual or global prompts, choose your format — and let AI render cinematic, watermark-free HD videos simultaneously.</p>
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-num">1080p</div>
+      <div class="stat-label">Full HD Output</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">0%</div>
+      <div class="stat-label">Watermark</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">∞</div>
+      <div class="stat-label">Bulk Images</div>
+    </div>
+    <div class="stat">
+      <div class="stat-num">5+</div>
+      <div class="stat-label">Aspect Ratios</div>
+    </div>
+  </div>
+</section>
+
+<!-- WORKSPACE -->
+<div class="workspace">
+
+  <!-- LEFT: Upload + Global Settings -->
+  <div>
+
+    <!-- Upload Card -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="icon icon-purple">🖼️</div>
+          Image Upload
+        </div>
+        <span class="prompt-count" id="image-count">0 images</span>
+      </div>
+      <div class="card-body">
+        <div class="drop-zone" id="drop-zone">
+          <span class="drop-icon">☁️</span>
+          <div class="drop-title">Drop images here</div>
+          <div class="drop-sub">PNG, JPG, WEBP supported · Unlimited files</div>
+          <label class="drop-btn" for="file-input">Browse Files</label>
+          <input type="file" id="file-input" accept="image/*" multiple/>
+        </div>
+
+        <div id="image-grid" class="image-grid"></div>
+      </div>
+    </div>
+
+    <!-- Global Prompt Card -->
+    <div class="card" style="margin-top: 20px;">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="icon icon-pink">✍️</div>
+          Global Animation Prompt
+        </div>
+      </div>
+      <div class="card-body">
+        <span class="field-label">Apply to all images (can be overridden per image)</span>
+        <textarea class="field" id="global-prompt" rows="3"
+          placeholder="e.g. Smooth cinematic zoom in with bokeh light particles, gentle camera pan, vibrant colors..."></textarea>
+        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap;">
+          <button class="drop-btn" onclick="applyGlobalPrompt()">Apply to All Images</button>
+          <button class="drop-btn" style="color: var(--muted); border-color: var(--border);" onclick="clearAllPrompts()">Clear All Prompts</button>
+        </div>
+
+        <div class="sep"></div>
+
+        <span class="field-label">Prompt Templates</span>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+          <button class="drop-btn" onclick="setTemplate('Slow cinematic zoom with golden hour light rays and subtle film grain')">🌅 Cinematic</button>
+          <button class="drop-btn" onclick="setTemplate('Dynamic zoom burst with electric energy, neon glow trails and motion blur')">⚡ Dynamic</button>
+          <button class="drop-btn" onclick="setTemplate('Dreamy soft focus float with bokeh particles and gentle wind movement')">🌸 Dreamy</button>
+          <button class="drop-btn" onclick="setTemplate('Epic wide angle push-in with volumetric fog and dramatic shadow sweep')">🌌 Epic</button>
+          <button class="drop-btn" onclick="setTemplate('Smooth orbital rotation with glitter shimmer and light leak effects')">✨ Glitter</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Progress Section -->
+    <div class="progress-section" id="progress-section">
+      <div class="progress-wrap">
+        <div class="progress-header">
+          <div class="progress-title">
+            <div class="progress-spinner" id="spinner"></div>
+            Generating Videos
+          </div>
+          <div class="progress-stats" id="progress-stats">0 / 0</div>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-bar"></div>
+        </div>
+        <div class="progress-items" id="progress-items"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: Settings Panel -->
+  <div class="settings-col">
+
+    <!-- Duration -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="icon icon-purple">⏱️</div>
+          Video Duration
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="option-grid cols-3">
+          <button class="opt-btn active" data-group="duration" data-value="5">
+            <span class="opt-icon">⚡</span>5s
+          </button>
+          <button class="opt-btn" data-group="duration" data-value="8">
+            <span class="opt-icon">🎬</span>8s
+          </button>
+          <button class="opt-btn" data-group="duration" data-value="10">
+            <span class="opt-icon">🎥</span>10s
+          </button>
+          <button class="opt-btn" data-group="duration" data-value="15">
+            <span class="opt-icon">🎞️</span>15s
+          </button>
+          <button class="opt-btn" data-group="duration" data-value="20">
+            <span class="opt-icon">📽️</span>20s
+          </button>
+          <button class="opt-btn" data-group="duration" data-value="30">
+            <span class="opt-icon">🌟</span>30s
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Aspect Ratio -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="icon icon-pink">📐</div>
+          Aspect Ratio
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="option-grid cols-3">
+          <button class="opt-btn ratio-btn active" data-group="ratio" data-value="16:9">
+            <div class="ratio-visual ratio-16-9"></div>
+            16:9
+          </button>
+          <button class="opt-btn ratio-btn" data-group="ratio" data-value="9:16">
+            <div class="ratio-visual ratio-9-16"></div>
+            9:16
+          </button>
+          <button class="opt-btn ratio-btn" data-group="ratio" data-value="1:1">
+            <div class="ratio-visual ratio-1-1"></div>
+            1:1
+          </button>
+          <button class="opt-btn ratio-btn" data-group="ratio" data-value="4:3">
+            <div class="ratio-visual ratio-4-3"></div>
+            4:3
+          </button>
+          <button class="opt-btn ratio-btn" data-group="ratio" data-value="21:9">
+            <div class="ratio-visual ratio-21-9"></div>
+            21:9
+          </button>
+          <button class="opt-btn ratio-btn" data-group="ratio" data-value="3:4">
+            <div class="ratio-visual ratio-9-16" style="width:20px;height:26px;"></div>
+            3:4
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quality -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="icon icon-gold">✨</div>
+          Output Quality
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="option-grid cols-2">
+          <button class="opt-btn" data-group="quality" data-value="720p">
+            <span class="opt-icon">📺</span>HD 720p
+          </button>
+          <button class="opt-btn active" data-group="quality" data-value="1080p">
+            <span class="opt-icon">🌟</span>Full HD 1080p
+          </button>
+          <button class="opt-btn" data-group="quality" data-value="4k">
+            <span class="opt-icon">🔮</span>4K Ultra HD
+          </button>
+          <button class="opt-btn" data-group="quality" data-value="cinematic">
+            <span class="opt-icon">🎬</span>Cinematic
+          </button>
+        </div>
+        <div class="quality-badge">
+          🏆 Full HD · No Watermark · H.264 MP4
+        </div>
+      </div>
+    </div>
+
+    <!-- Motion Style -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="icon icon-purple">🎭</div>
+          Motion Style
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="option-grid cols-2">
+          <button class="opt-btn active" data-group="motion" data-value="cinematic">🎬 Cinematic</button>
+          <button class="opt-btn" data-group="motion" data-value="dynamic">⚡ Dynamic</button>
+          <button class="opt-btn" data-group="motion" data-value="smooth">🌊 Smooth</button>
+          <button class="opt-btn" data-group="motion" data-value="dramatic">🌩️ Dramatic</button>
+          <button class="opt-btn" data-group="motion" data-value="dreamy">✨ Dreamy</button>
+          <button class="opt-btn" data-group="motion" data-value="realistic">🎯 Realistic</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Output Options -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">
+          <div class="icon icon-green">⚙️</div>
+          Output Options
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">Auto Download All</div>
+            <div class="toggle-desc">Automatically download each video when ready</div>
+          </div>
+          <div class="toggle-switch on" id="toggle-auto-dl" onclick="toggleSwitch(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">Bulk Download ZIP</div>
+            <div class="toggle-desc">Package all videos into a single ZIP file</div>
+          </div>
+          <div class="toggle-switch on" id="toggle-zip" onclick="toggleSwitch(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">Save to Gallery</div>
+            <div class="toggle-desc">Keep generated videos in the gallery</div>
+          </div>
+          <div class="toggle-switch on" id="toggle-gallery" onclick="toggleSwitch(this)"></div>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">No Watermark</div>
+            <div class="toggle-desc">Clean output with no branding overlay</div>
+          </div>
+          <div class="toggle-switch on" style="pointer-events: none;"></div>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">Per-Image Prompts</div>
+            <div class="toggle-desc">Enable individual prompts per uploaded image</div>
+          </div>
+          <div class="toggle-switch on" id="toggle-per-prompt" onclick="toggleSwitch(this)"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Generate -->
+    <button class="generate-btn" id="gen-btn" onclick="startGeneration()">
+      <div class="btn-inner">
+        🚀 Generate Videos
+        <span class="btn-count" id="gen-count">0</span>
+      </div>
+    </button>
+
+  </div>
+</div>
+
+<!-- GALLERY SECTION -->
+<div class="gallery-section" id="gallery-section">
+  <div style="max-width: 1280px; margin: 0 auto; padding: 0 24px;">
+    <div class="section-head">
+      <div class="section-title">Video <span>Gallery</span></div>
+      <button class="bulk-download-btn" onclick="bulkDownload()">
+        ⬇️ Download All Videos
+      </button>
+    </div>
+    <div class="video-gallery" id="video-gallery">
+      <div class="empty-state">
+        <div class="empty-icon">🎬</div>
+        <div class="empty-text">Your generated videos will appear here</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+</div>
+
+<script>
+// === STATE ===
+let images = [];
+let generatedVideos = [];
+let settings = {
+  duration: '5',
+  ratio: '16:9',
+  quality: '1080p',
+  motion: 'cinematic'
+};
+let autoDownload = true;
+let makeZip = true;
+let saveGallery = true;
+
+// === OPTION BUTTONS ===
+document.querySelectorAll('.opt-btn[data-group]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const group = btn.dataset.group;
+    document.querySelectorAll(`.opt-btn[data-group="${group}"]`).forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    settings[group] = btn.dataset.value;
+  });
+});
+
+// === TOGGLE ===
+function toggleSwitch(el) {
+  el.classList.toggle('on');
+  const id = el.id;
+  if (id === 'toggle-auto-dl') autoDownload = el.classList.contains('on');
+  if (id === 'toggle-zip') makeZip = el.classList.contains('on');
+  if (id === 'toggle-gallery') saveGallery = el.classList.contains('on');
+}
+
+// === DRAG AND DROP ===
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  handleFiles([...e.dataTransfer.files].filter(f => f.type.startsWith('image/')));
+});
+fileInput.addEventListener('change', () => handleFiles([...fileInput.files]));
+
+function handleFiles(files) {
+  files.forEach(file => {
+    const id = Date.now() + Math.random();
+    const url = URL.createObjectURL(file);
+    images.push({ id, file, url, prompt: '' });
+  });
+  renderImageGrid();
+  updateCount();
+}
+
+function renderImageGrid() {
+  const grid = document.getElementById('image-grid');
+  grid.innerHTML = '';
+  if (!images.length) return;
+
+  images.forEach((img, idx) => {
+    const item = document.createElement('div');
+    item.className = 'image-item';
+    item.innerHTML = `
+      <img src="${img.url}" alt="${img.file.name}" loading="lazy"/>
+      <div class="item-filename">${img.file.name}</div>
+      <div class="item-overlay">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="font-size:0.65rem;color:rgba(255,255,255,0.5);">#${idx+1}</span>
+          <button class="item-remove" onclick="removeImage(${idx})">✕</button>
+        </div>
+        <textarea class="item-prompt-field" rows="2"
+          placeholder="Individual prompt (optional)…"
+          oninput="images[${idx}].prompt=this.value">${img.prompt}</textarea>
+      </div>
+    `;
+    grid.appendChild(item);
+  });
+}
+
+function removeImage(idx) {
+  URL.revokeObjectURL(images[idx].url);
+  images.splice(idx, 1);
+  renderImageGrid();
+  updateCount();
+  showToast('Image removed', 'info');
+}
+
+function updateCount() {
+  const c = images.length;
+  document.getElementById('image-count').textContent = `${c} image${c !== 1 ? 's' : ''}`;
+  document.getElementById('gen-count').textContent = c;
+}
+
+// === PROMPT TOOLS ===
+function applyGlobalPrompt() {
+  const gp = document.getElementById('global-prompt').value.trim();
+  if (!gp) { showToast('Please enter a global prompt first', 'error'); return; }
+  images.forEach(img => img.prompt = gp);
+  renderImageGrid();
+  showToast(`Prompt applied to ${images.length} images ✓`);
+}
+
+function clearAllPrompts() {
+  images.forEach(img => img.prompt = '');
+  renderImageGrid();
+  document.getElementById('global-prompt').value = '';
+  showToast('All prompts cleared', 'info');
+}
+
+function setTemplate(text) {
+  document.getElementById('global-prompt').value = text;
+  showToast('Template loaded — click "Apply to All" to use it', 'info');
+}
+
+// === GENERATION (Simulated) ===
+async function startGeneration() {
+  if (!images.length) { showToast('Please upload at least one image', 'error'); return; }
+
+  const btn = document.getElementById('gen-btn');
+  btn.disabled = true;
+
+  const progressSection = document.getElementById('progress-section');
+  progressSection.classList.add('active');
+
+  // Show gallery
+  const gallerySection = document.getElementById('gallery-section');
+  if (saveGallery) gallerySection.classList.add('active');
+
+  const total = images.length;
+  let done = 0;
+
+  // Build progress items
+  const progressItems = document.getElementById('progress-items');
+  progressItems.innerHTML = images.map((img, i) => `
+    <div class="progress-item queued" id="pi-${i}">
+      <span class="pi-icon">⏳</span>
+      <span class="pi-name">${img.file.name}</span>
+      <span class="pi-status">Queued</span>
+    </div>
+  `).join('');
+
+  const globalPrompt = document.getElementById('global-prompt').value.trim();
+
+  for (let i = 0; i < images.length; i++) {
+    const img = images[i];
+    const pi = document.getElementById(`pi-${i}`);
+    pi.className = 'progress-item processing';
+    pi.querySelector('.pi-icon').textContent = '🎬';
+    pi.querySelector('.pi-status').textContent = 'Animating…';
+
+    updateProgress(done, total);
+
+    // Simulate API processing time
+    const processingTime = 1800 + Math.random() * 1400;
+    await sleep(processingTime);
+
+    done++;
+    pi.className = 'progress-item done';
+    pi.querySelector('.pi-icon').textContent = '✅';
+    pi.querySelector('.pi-status').textContent = 'Done';
+
+    updateProgress(done, total);
+
+    const effectivePrompt = img.prompt || globalPrompt || 'Cinematic animation';
+    const videoData = {
+      id: Date.now() + i,
+      filename: img.file.name.replace(/\.[^.]+$/, '') + `_${settings.duration}s_${settings.ratio.replace(':','x')}_${settings.quality}.mp4`,
+      originalName: img.file.name,
+      imageUrl: img.url,
+      prompt: effectivePrompt,
+      duration: settings.duration,
+      ratio: settings.ratio,
+      quality: settings.quality,
+      motion: settings.motion,
+      size: (Math.random() * 60 + 20).toFixed(1) + ' MB'
+    };
+
+    generatedVideos.push(videoData);
+    if (saveGallery) addVideoToGallery(videoData);
+    if (autoDownload) simulateDownload(videoData);
+  }
+
+  document.getElementById('spinner').style.display = 'none';
+  document.querySelector('.progress-title').innerHTML = '✅ All Videos Ready!';
+
+  showToast(`🎉 ${total} video${total > 1 ? 's' : ''} generated successfully!`);
+
+  if (makeZip && total > 1) {
+    await sleep(500);
+    showToast(`📦 Downloading ZIP with ${total} videos…`, 'info');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = `<div class="btn-inner">🔁 Generate Again <span class="btn-count">${images.length}</span></div>`;
+}
+
+function updateProgress(done, total) {
+  const pct = total ? (done / total * 100) : 0;
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-stats').textContent = `${done} / ${total} complete`;
+}
+
+function addVideoToGallery(data) {
+  const gallery = document.getElementById('video-gallery');
+  const empty = gallery.querySelector('.empty-state');
+  if (empty) empty.remove();
+
+  const card = document.createElement('div');
+  card.className = 'video-card';
+  card.innerHTML = `
+    <div class="video-thumb">
+      <img src="${data.imageUrl}" alt="${data.originalName}"/>
+      <div class="quality-tag">${data.quality.toUpperCase()}</div>
+      <div class="nowm-tag">NO WATERMARK</div>
+      <div class="play-overlay">
+        <div class="play-btn-big">▶️</div>
+      </div>
+    </div>
+    <div class="video-card-info">
+      <div class="vc-filename">${data.filename}</div>
+      <div class="vc-meta">
+        <span>⏱️ ${data.duration}s</span>
+        <span>📐 ${data.ratio}</span>
+        <span>🎭 ${data.motion}</span>
+        <span>💾 ${data.size}</span>
+      </div>
+      <div style="font-size:0.72rem;color:var(--muted);margin-bottom:10px;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${data.prompt}">
+        💬 ${data.prompt}
+      </div>
+      <div class="vc-actions">
+        <button class="vc-btn vc-btn-dl" onclick="simulateDownload(${JSON.stringify(data).replace(/"/g,'&quot;')})">⬇️ Download</button>
+        <button class="vc-btn vc-btn-del" onclick="this.closest('.video-card').remove()">🗑️ Delete</button>
+      </div>
+    </div>
+  `;
+  gallery.prepend(card);
+}
+
+function simulateDownload(data) {
+  // Create a canvas to simulate video download
+  const a = document.createElement('a');
+  const canvas = document.createElement('canvas');
+  canvas.width = 1920; canvas.height = 1080;
+  const ctx = canvas.getContext('2d');
+
+  // Draw a placeholder frame
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    ctx.fillRect(0, 0, canvas.width, 60);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(`LUMIVID AI — ${data.quality} · ${data.ratio} · ${data.duration}s · NO WATERMARK`, 20, 38);
+
+    canvas.toBlob(blob => {
+      a.href = URL.createObjectURL(blob);
+      a.download = data.filename.replace('.mp4', '.png'); // PNG preview since we can't generate real video in browser
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }, 'image/png');
+  };
+  img.onerror = () => {
+    // Fallback: download text file as stub
+    const content = `LUMIVID AI — Generated Video Info\n\nFile: ${data.filename}\nQuality: ${data.quality}\nRatio: ${data.ratio}\nDuration: ${data.duration}s\nMotion: ${data.motion}\nPrompt: ${data.prompt}\n\nThis is a demo. Connect to a real AI video API to generate actual videos.`;
+    a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain' }));
+    a.download = data.filename.replace('.mp4', '.txt');
+    a.click();
+  };
+  img.src = data.imageUrl;
+
+  showToast(`⬇️ Downloading: ${data.filename}`);
+}
+
+async function bulkDownload() {
+  if (!generatedVideos.length) { showToast('No videos to download', 'error'); return; }
+  showToast(`📦 Preparing ${generatedVideos.length} videos for bulk download…`, 'info');
+  for (let i = 0; i < generatedVideos.length; i++) {
+    await sleep(300 * i);
+    simulateDownload(generatedVideos[i]);
+  }
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// === TOAST ===
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove('show'), 3800);
+}
+
+// Init
+updateCount();
+</script>
+
+</body>
+</html>
